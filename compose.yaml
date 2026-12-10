@@ -1,0 +1,10 @@
+services:
+  vk-photo-bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - vk_photo_bot_data:/app/data
+    # Нет открытых портов: используется VK Bots Long Poll.
+volumes:
+  vk_photo_bot_data:

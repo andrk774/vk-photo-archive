@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Python, exports and browser (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+      - name: Python unit and local HTTP tests
+        run: .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+      - name: JavaScript and exports
+        run: |
+          node --check geo_ui/app.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/test_exports.cjs
+      - name: Install browser test tools
+        run: |
+          npm install --prefix .qa playwright@1.65.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node .qa/node_modules/playwright/cli.js install chromium
+      - name: Browser tests with synthetic VK responses
+        run: node tests/browser_modes.cjs

@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),e=require('../geo_ui/export.js');
+const rows=[{id:'1_2',url:'https://vk.com/photo1_2',text:'=HYPERLINK("https://evil")',image:'',date:'2026-01-01',geo:{lat:-55,long:60},distance_m:0,inside_radius:true},{id:'1_3',url:'https://vk.com/photo1_3',text:'<img src=x onerror="alert(1)">',image:'',date:'2026-01-01',geo:null}];
+assert.ok(e.csv(rows).includes("'=HYPERLINK"));assert.equal(e.csvCell(-55),'"-55"');assert.ok(e.csv(rows).startsWith('\uFEFF'));
+const geo=JSON.parse(e.geojson(rows,{}));assert.equal(geo.features.length,1);assert.deepEqual(geo.features[0].geometry.coordinates,[60,-55]);
+const html=e.html(rows,{});assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img src=x'));assert.ok(!html.includes('<script'));
+const post={...rows[0],id:'wall-12_1',kind:'post',geo_source:'post',source:'Community 12',distance_m:null};
+assert.ok(e.csv([post]).includes('"published"'));assert.ok(e.csv([post]).includes('"geo_source"'));
+const properties=JSON.parse(e.geojson([post],{mode:'communities'})).features[0].properties;
+assert.equal(properties.kind,'post');assert.equal(properties.geo_source,'post');assert.equal(properties.date_meaning,'published');
+assert.ok(e.html([post],{mode:'posts'}).includes('Запись wall-12_1'));assert.ok(!e.html([post],{}).includes(' м от центра'));
+console.log('Export checks passed: formula/HTML escaping, coordinates, result kinds, date meanings and geotag sources.');
