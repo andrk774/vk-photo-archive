@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Фотоархив VK — места и истории</title><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/style.css"></head>
-<body><aside><div class="brand"><b>VK</b><span>Фотоархив<small>Места. Время. Истории.</small></span></div><div class="nav-label">ИНСТРУМЕНТЫ</div><button id="geoTab" class="nav active">◎ Поиск VK</button><button id="tagTab" class="nav"># Бот по хештегам</button><button id="settingsTab" class="nav">⚙ Токены VK</button><div class="aside-bottom"><strong id="runtimeLocation">На вашем компьютере</strong><span id="runtimeStorage">Ключи хранятся на этом ПК</span></div></aside>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Фотоархив VK — места и истории</title><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/video.css"></head>
+<body><aside><div class="brand"><b>VK</b><span>Фотоархив<small>Места. Время. Истории.</small></span></div><div class="nav-label">ИНСТРУМЕНТЫ</div><button id="geoTab" class="nav active">◎ Поиск VK</button><button id="videoTab" class="nav">↓ Скачать видео</button><button id="tagTab" class="nav"># Бот по хештегам</button><button id="settingsTab" class="nav">⚙ Токены VK</button><div class="aside-bottom"><strong id="runtimeLocation">На вашем компьютере</strong><span id="runtimeStorage">Ключи хранятся на этом ПК</span></div></aside>
 <main><header><span>ФОТОГРАФИИ И ЗАПИСИ VK</span><span id="runtimeBadge" class="pill">● Локальный режим</span></header>
 <section id="geoSection"><div class="hero"><div class="eyebrow">ГОРОД В ДЕТАЛЯХ</div><h1>У каждой фотографии<br>есть своя история.</h1><p>Выберите фотографии, записи или стены сообществ.<br>Исследуйте публикации по тексту, месту и времени.</p></div>
 <div id="setup" hidden class="warning"><strong>Подключите поиск VK</strong><p>Добавьте токен поиска в настройках. Без него доступны выбор города и карта.</p><button id="setupTokens" type="button">Добавить токен</button></div>
@@ -25,6 +25,20 @@
 <div id="empty" class="empty"><div class="empty-icon">◎</div><h3 id="emptyTitle">Выберите место для поиска</h3><p id="emptyText">Введите город или координаты, затем задайте период.</p></div>
 <div id="grid" class="grid"></div><button id="more" class="more" hidden>Показать ещё</button>
 <p id="notice" class="muted">Геометки VK не равны текущему местоположению человека. Фото без координат не размещаются в центре города. Дата загрузки может отличаться от даты съёмки.</p></section>
+<section id="videoSection" hidden aria-labelledby="videoTitle">
+<div class="hero"><div class="eyebrow">ВИДЕО ПОД РУКОЙ</div><h1 id="videoTitle">Сохраните видео<br>по ссылке.</h1><p>Вставьте ссылку на ролик из VK, VK Видео, YouTube или Rutube.<br>Выберите качество — программа подготовит файл для скачивания.</p></div>
+<div id="videoMissing" class="warning" hidden>Загрузчик ещё не установлен. Закройте программу, запустите <b>Setup.cmd</b>, затем <b>Start.cmd</b>.</div>
+<form id="videoForm" class="video-form-panel">
+<label for="videoUrl">Ссылка на видео</label><input id="videoUrl" type="url" placeholder="https://vkvideo.ru/video-…" maxlength="2048" required autocomplete="off" spellcheck="false" aria-describedby="videoHelp">
+<div class="video-form-bottom"><div class="video-quality"><label for="videoQuality">Качество</label><select id="videoQuality"><option value="best">Лучшее доступное</option><option value="1080">До 1080p</option><option value="720">До 720p</option><option value="480">До 480p</option></select></div><button id="videoSubmit" class="primary" type="submit">Скачать видео</button></div>
+<p id="videoHelp" class="video-help">Один ролик по каждой ссылке, до 2 ГБ. Качество зависит от источника. Токен поиска VK не нужен. Закрытые видео, платный доступ, DRM и прямые эфиры не поддерживаются.</p>
+</form>
+<p id="videoStatus" role="status" aria-live="polite"></p>
+<div class="video-list-heading"><div><h2>Ваши загрузки</h2><span id="videoCount">Очередь пуста</span></div><button id="videoRefresh" type="button">Обновить</button></div>
+<div id="videoEmpty" class="empty"><div class="empty-icon">↓</div><h3>Здесь появятся ваши видео</h3><p>Добавьте первую ссылку. Прогресс и готовый файл будут в карточке загрузки.</p></div>
+<div id="videoJobs" aria-label="Очередь скачивания видео"></div>
+<p id="videoStorage">Файлы хранятся в папке проекта data/videos.</p><p class="video-help">Можно закрыть вкладку, оставив программу запущенной. После остановки программы незавершённую загрузку нужно повторить. Формат файла выбирается из доступных на сайте; обычно это MP4, иногда WebM или MKV.</p>
+</section>
 <section id="tagSection" hidden><h1>Бот по хештегам</h1><p>Запустите <b>StartBot.cmd</b> и отправьте боту один хештег, например <b>#миасс</b>.</p><p>В разделе «Токены VK» сохраните ключ поиска, ключ сообщества и числовой ID сообщества. После изменения ключей перезапустите уже работающий бот сообщений.</p><button id="tagTokens" type="button">Настроить токены</button></section>
 <section id="settingsSection" hidden aria-labelledby="settingsTitle">
 <div class="hero"><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h1 id="settingsTitle">Токены VK</h1><p>Сохраните ключи один раз — они будут доступны при следующем запуске.<br>Каждый ключ можно заменить или удалить.</p></div>
@@ -48,4 +62,4 @@
 </section>
 <footer>Города: <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> / <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> · Публикации: VK · Карта: © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Сообщить об ошибке карты</a></footer></main>
 <dialog id="photoDialog" aria-labelledby="detailTitle"><button id="closeDetail" class="close" aria-label="Закрыть просмотр">×</button><h2 id="detailTitle">Фотография</h2><div id="detailImage" class="detail-image"></div><p id="detailCaption"></p><div id="detailGeo"></div><div id="detailLinks" class="detail-links"></div><p class="muted">Источник координат — VK API. EXIF исходного файла не исследовался. Точность и место съёмки независимо не подтверждены.</p></dialog>
-<script src="/vendor/leaflet.js"></script><script src="/export.js"></script><script src="/app.js"></script></body></html>
+<script src="/vendor/leaflet.js"></script><script src="/export.js"></script><script src="/app.js"></script><script src="/video.js"></script></body></html>

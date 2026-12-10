@@ -33,6 +33,8 @@ jobs:
         run: |
           node --check geo_ui/app.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check geo_ui/video.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/test_exports.cjs
       - name: Install browser test tools
         run: |
@@ -41,3 +43,5 @@ jobs:
           node .qa/node_modules/playwright/cli.js install chromium
       - name: Browser tests with synthetic VK responses
         run: node tests/browser_modes.cjs
+      - name: Video queue browser tests with local fixtures
+        run: node tests/browser_video.cjs

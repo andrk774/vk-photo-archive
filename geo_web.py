@@ -1,8 +1,9 @@
 """Local-only browser UI. Does not launch bot workers or send messages."""
-import argparse,errno,http.client,json,os,re,secrets,socket,threading,webbrowser
+import argparse,errno,http.client,json,mimetypes,os,re,secrets,socket,threading,webbrowser
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote,urlsplit
+from video_downloads import VideoDownloads
 from local_settings import LocalSettings,SettingsConflict,usable_token
 from geo_search import Cities,photo_page,manual_center
 from search_modes import METHODS,mode_name,search_page,community_refs,resolve_community
@@ -26,7 +27,11 @@ class LocalServer(ThreadingHTTPServer):
         if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):
             self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
         super().server_bind()
-def make_server(port=8787,cities=None,client=None,settings_path=None,client_factory=None):
+    def server_close(self):
+        try:
+            if getattr(self,'close_videos',None):self.close_videos()
+        finally:super().server_close()
+def make_server(port=8787,cities=None,client=None,settings_path=None,client_factory=None,video_downloads=None):
     settings=LocalSettings(settings_path or ROOT/'.env')
     client_factory=client_factory or (lambda token,version:VKClient(token,version,min_interval=.6))
     def new_client():
@@ -38,8 +43,14 @@ def make_server(port=8787,cities=None,client=None,settings_path=None,client_fact
     cities=cities or Cities(ROOT/'data'/'geo_cache.sqlite3')
     csrf=secrets.token_urlsafe(32)
     search_slot=threading.BoundedSemaphore(1)
+    video_lock=threading.Lock()
+    def videos():
+        nonlocal video_downloads
+        with video_lock:
+            if video_downloads is None:video_downloads=VideoDownloads(ROOT/'data'/'videos')
+            return video_downloads
     def public_status():
-        return dict(settings.status(),configured=client is not None,search_verified=verified,capabilities=capabilities,csrf=csrf,app_id='vk-photo-geo-local',ui_version='2026-12-10-modes',environment='codespaces' if cloud_host else 'local')
+        return dict(settings.status(),configured=client is not None,search_verified=verified,capabilities=capabilities,csrf=csrf,app_id='vk-photo-geo-local',ui_version='2026-12-10-video',environment='codespaces' if cloud_host else 'local')
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def allowed(self):
@@ -59,7 +70,27 @@ def make_server(port=8787,cities=None,client=None,settings_path=None,client_fact
             if not self.allowed():return self.send(403,{'error':'Доступ только с локальной страницы.'})
             path=urlsplit(self.path).path
             if path=='/api/status':return self.send(200,public_status())
+            if path=='/api/videos':
+                try:return self.send(200,videos().status())
+                except (OSError,RuntimeError):return self.send(500,{'error':'Не удалось прочитать историю видео. Проверьте data/videos/history.json и место на диске.'})
+            match=re.fullmatch(r'/api/videos/([a-f0-9]{32})/file',path)
+            if match:
+                try:
+                    file=videos().file(match[1])
+                    stream=file.open('rb')
+                except (OSError,ValueError,RuntimeError):return self.send(404,{'error':'Готовый файл не найден. Возможно, он был перемещён или удалён.'})
+                with stream:
+                    self.send_response(200)
+                    self.send_header('Content-Type',mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
+                    self.send_header('Content-Length',str(os.fstat(stream.fileno()).st_size))
+                    self.send_header('Content-Disposition',"attachment; filename=\"video"+file.suffix+"\"; filename*=UTF-8''"+quote(file.name,safe=''))
+                    self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers()
+                    try:
+                        while chunk:=stream.read(256*1024):self.wfile.write(chunk)
+                    except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+                return
             files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            files.update({'/video.js':('video.js','text/javascript; charset=utf-8'),'/video.css':('video.css','text/css; charset=utf-8')})
             files.update({'/vendor/leaflet.js':('vendor/leaflet.js','text/javascript'),'/vendor/leaflet.css':('vendor/leaflet.css','text/css'),'/export.js':('export.js','text/javascript')})
             if path not in files:return self.send(404,{'error':'Не найдено'})
             file,kind=files[path];return self.send(200,(ROOT/'geo_ui'/file).read_bytes(),kind)
@@ -81,6 +112,11 @@ def make_server(port=8787,cities=None,client=None,settings_path=None,client_fact
             try:
                 data=json.loads(body)
                 if not isinstance(data,dict):raise ValueError('Ожидается объект JSON.')
+                if self.path=='/api/videos':return self.send(202,videos().submit(data.get('url'),data.get('quality','best')))
+                video_action=re.fullmatch(r'/api/videos/([a-f0-9]{32})/(cancel|retry)',self.path)
+                if video_action:
+                    action=videos().cancel if video_action[2]=='cancel' else videos().retry
+                    return self.send(200,action(video_action[1]))
                 if self.path in ('/api/settings','/api/settings/check'):
                     if not search_slot.acquire(blocking=False):return self.send(409,{'error':'Запрос VK ещё выполняется. Дождитесь его окончания и повторите действие.'})
                     try:
@@ -141,12 +177,13 @@ def make_server(port=8787,cities=None,client=None,settings_path=None,client_fact
                     message=f'VK отказал в вызове {method} (код {e.code}). Проверьте доступ ключа. Результаты не получены.'
                 return self.send(502,{'error':message,'vk_error_code':e.code,'method':method,'mode':active_mode,'capabilities':capabilities})
             except SettingsConflict as e:return self.send(409,{'error':str(e)})
-            except OSError:return self.send(500,{'error':'Не удалось прочитать или сохранить настройки. Проверьте доступ к папке проекта.'})
+            except OSError:return self.send(500,{'error':'Не удалось сохранить данные загрузки. Проверьте место на диске и доступ к data/videos.' if self.path.startswith('/api/videos') else 'Не удалось прочитать или сохранить настройки. Проверьте доступ к папке проекта.'})
             except ValueError as e:return self.send(400,{'error':str(e)[:180]})
             except TypeError:return self.send(400,{'error':'Проверьте город, период, радиус и номер страницы.'})
             except RuntimeError as e:return self.send(502,{'error':str(e)})
             except Exception:return self.send(500,{'error':'Не удалось обработать запрос. Попробуйте снова.'})
     server=LocalServer(('127.0.0.1',port),Handler);server.daemon_threads=True
+    server.close_videos=lambda:video_downloads.close() if video_downloads else None
     cloud_host=codespaces_host(server.server_port)
     return server
 

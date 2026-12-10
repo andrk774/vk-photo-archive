@@ -179,8 +179,9 @@ function clearSecrets(){
 }
 function showSection(section){
  if(section!=='settingsSection')clearSecrets();
- for(const [id,s] of [['geoTab','geoSection'],['tagTab','tagSection'],['settingsTab','settingsSection']]){$(s).hidden=s!==section;$(id).classList.toggle('active',s===section);}
+ for(const [id,s] of [['geoTab','geoSection'],['videoTab','videoSection'],['tagTab','tagSection'],['settingsTab','settingsSection']]){$(s).hidden=s!==section;$(id).classList.toggle('active',s===section);}
  if(section==='geoSection')requestAnimationFrame(()=>map?.invalidateSize());
+ document.dispatchEvent(new CustomEvent('sectionchange',{detail:section}));
 }
 function tokenMessage(text,error=false){$('settingsStatus').textContent=text;$('settingsStatus').classList.toggle('error',error);}
 function tokenControls(){
@@ -230,4 +231,5 @@ $('communityTokenForm').onsubmit=e=>{e.preventDefault();tokenAction('community',
 $('deleteSearchToken').onclick=()=>tokenAction('search','delete');$('deleteCommunityToken').onclick=()=>tokenAction('community','delete');$('checkSearchToken').onclick=()=>tokenAction('search','check');
 for(const id of ['settingsTab','setupTokens','tagTokens'])$(id).onclick=openSettings;
 $('settingsDone').onclick=()=>showSection('geoSection');$('geoTab').onclick=()=>showSection('geoSection');$('tagTab').onclick=()=>showSection('tagSection');
-lock(true);refreshSettings().then(()=>{lock(false);const force=new URLSearchParams(location.search).has('settings');if(force||!configured){showSection('settingsSection');$('communitySettings').open=force;tokenMessage(configured?'':'Добавьте токен поиска. Можно продолжить без него: город и карта будут доступны.');}}).catch(e=>{status(e.message);tokenMessage(e.message,true);});
+$('videoTab').onclick=()=>showSection('videoSection');
+lock(true);refreshSettings().then(()=>{lock(false);const query=new URLSearchParams(location.search),force=query.has('settings');if(query.has('video')&&!force){showSection('videoSection');}else if(force||!configured){showSection('settingsSection');$('communitySettings').open=force;tokenMessage(configured?'':'Добавьте токен для поиска VK. Раздел «Скачать видео», город и карта доступны без него.');}}).catch(e=>{status(e.message);tokenMessage(e.message,true);});
