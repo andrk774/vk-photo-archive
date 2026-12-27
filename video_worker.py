@@ -40,6 +40,10 @@ class QuietLogger:
 
 def friendly_error(error):
     text = str(error).lower()
+    if isinstance(error, PermissionError) or any(word in text for word in (
+            'no space left on device', 'disk full', 'not enough space on the disk',
+            '[errno 13]', '[winerror 5]', 'open for writing: permission denied')):
+        return 'Не удалось записать файл. Проверьте свободное место и доступ к data/videos.'
     if any(word in text for word in ('private', 'login', 'sign in', 'log in', 'cookies', 'members', 'premium', '403', 'permission')):
         return 'Сайт ограничил доступ или требует вход. Проверьте доступность ролика в браузере. Закрытые видео этим режимом не загружаются.'
     if 'drm' in text:
@@ -52,8 +56,6 @@ def friendly_error(error):
         return 'Сайт временно ограничил частоту запросов. Повторите позже.'
     if any(word in text for word in ('timed out', 'timeout', 'network', 'connection', 'resolve')):
         return 'Не удалось получить видео по сети. Проверьте соединение и повторите позже.'
-    if any(word in text for word in ('no space', 'disk', 'permission denied')):
-        return 'Не удалось записать файл. Проверьте свободное место и доступ к data/videos.'
     return 'Сайт не отдал видео или изменил формат страницы. Проверьте ссылку и обновите загрузчик через Setup.cmd.'
 
 

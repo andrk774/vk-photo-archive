@@ -18,6 +18,33 @@ COMMUNITY = 'fixture_community_token_12345'
 
 
 class StorageTests(unittest.TestCase):
+    def test_transient_windows_lock_on_replace(self):
+        import os
+        self.save()
+        real_replace = os.replace
+        errors = [5, 32]
+        def replace(source, target):
+            if errors:
+                error = PermissionError('locked')
+                error.winerror = errors.pop(0)
+                raise error
+            real_replace(source, target)
+        with patch('local_settings.os.replace', side_effect=replace):
+            self.save(SECOND)
+        self.assertEqual(self.store.values()['VK_SEARCH_TOKEN'], SECOND)
+        self.assertEqual(self.store.revision, 2)
+
+    def test_persistent_windows_lock_keeps_settings(self):
+        self.save()
+        error = PermissionError('locked')
+        error.winerror = 5
+        with patch('local_settings.os.replace', side_effect=error):
+            with self.assertRaises(PermissionError):
+                self.save(SECOND)
+        self.assertEqual(self.store.values()['VK_SEARCH_TOKEN'], SEARCH)
+        self.assertEqual(self.store.revision, 1)
+        self.assertEqual(list(self.path.parent.glob('.env.*.tmp')), [])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name)/'.env'

@@ -26,6 +26,12 @@ def wait_job(manager,ident,states,seconds=8):
 
 
 class VideoQueueTests(unittest.TestCase):
+    def test_disk_access_is_not_a_login_request(self):
+        for error in (PermissionError('Permission denied'), PermissionError('Отказано в доступе'),
+                      'ERROR: unable to open for writing: [Errno 13] Permission denied'):
+            self.assertIn('data/videos', friendly_error(error))
+        self.assertIn('Сайт', friendly_error('HTTP Error 403: Forbidden'))
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
         self.manager=VideoDownloads(self.root/'videos',command=FIXTURE,require_tools=False)

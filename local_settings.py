@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -106,7 +107,15 @@ class LocalSettings:
                     handle.write(document)
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.replace(temp_name, self.path)
+                # Windows can briefly block a rename while a new file is being scanned.
+                for delay in (0.025, 0.050, 0.100, None):
+                    try:
+                        os.replace(temp_name, self.path)
+                        break
+                    except PermissionError as error:
+                        if delay is None or getattr(error, 'winerror', None) not in (5, 32, 33):
+                            raise
+                        time.sleep(delay)
             finally:
                 if os.path.exists(temp_name):
                     os.unlink(temp_name)

@@ -8,7 +8,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.url().startsWith('https://tile.openstreetmap.org/'))tiles.push({status:r.status(),referrer:r.request().headers().referer||''});});
   // If UI regresses into an automatic search, do not send a real search.
-  await page.route('**/api/photos',r=>r.abort());
+  await page.route('**/api/search',r=>r.abort());
   await page.goto('http://127.0.0.1:8787');await page.locator('#geoTab').click();await page.locator('.manual > summary').click();
   await page.locator('#lat').fill('55.04552');await page.locator('#lon').fill('60.10756');await page.locator('#usePoint').click();
   await page.waitForFunction(()=>{

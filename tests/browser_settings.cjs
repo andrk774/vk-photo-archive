@@ -33,12 +33,12 @@ async function stop(){if(child&&child.exitCode===null){const done=once(child,'ex
   }
   await page.locator('#searchToken').fill(search);await page.locator('#showSearchToken').click();assert.equal(await page.locator('#searchToken').getAttribute('type'),'text');
   await saveSearch(search);assert.equal(await page.locator('#searchToken').getAttribute('type'),'password');
-  await page.locator('#checkSearchToken').click();await page.waitForFunction(()=>document.querySelector('#searchTokenState').textContent==='Доступ проверен');
+  await page.locator('#checkSearchToken').click();await page.waitForFunction(()=>document.querySelector('#capabilities li')?.dataset.state==='ok');
   await page.locator('#settingsDone').click();await page.locator('.manual > summary').click();await page.locator('#lat').fill('0');await page.locator('#lon').fill('0');await page.locator('#usePoint').click();
-  const photos=page.waitForResponse(r=>r.url()===url+'/api/photos');await page.locator('#findPhotos').click();assert.equal((await photos).status(),200);
+  const photos=page.waitForResponse(r=>r.url()===url+'/api/search');await page.locator('#findPhotos').click();assert.equal((await photos).status(),200);
   await page.locator('#settingsTab').click();await saveSearch(invalid);await page.locator('#checkSearchToken').click();await page.waitForFunction(()=>document.querySelector('#settingsStatus').classList.contains('error'));
   assert.ok((await page.locator('#settingsStatus').innerText()).includes('5'));assert.ok(!(await page.locator('body').innerText()).includes(invalid));
-  await saveSearch(replacement);await page.locator('#checkSearchToken').click();await page.waitForFunction(()=>document.querySelector('#searchTokenState').textContent==='Доступ проверен');
+  await saveSearch(replacement);await page.locator('#checkSearchToken').click();await page.waitForFunction(()=>document.querySelector('#capabilities li')?.dataset.state==='ok');
   await page.locator('#communitySettings > summary').click();await page.locator('#communityGroupId').fill('42');await page.locator('#communityToken').fill(community);
   await page.locator('#saveCommunityToken').click();await page.waitForFunction(()=>document.querySelector('#communityTokenState').textContent.includes('Сохранён'));
   await page.locator('#communityGroupId').fill('99');await page.locator('#saveCommunityToken').click();await page.waitForFunction(()=>!document.querySelector('#saveCommunityToken').disabled);
