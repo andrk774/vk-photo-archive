@@ -1,6 +1,6 @@
 /* Independent gallery navigation; only already loaded, filtered results. */
 window.createPhotoGallery = ({dialog,surface,render}) => {
-  let items=[],index=0,origin,scroll=0,preloads=[],gesture,token;
+  let items=[],index=0,origin,scroll=0,preloads=[],gesture,token,returning=false,queuedOpen;
   const bar=document.createElement('div');bar.className='gallery-navigation';
   const previous=document.createElement('button'),next=document.createElement('button'),counter=document.createElement('span');
   previous.textContent='←';next.textContent='→';previous.type=next.type='button';previous.setAttribute('aria-label','Предыдущее фото');next.setAttribute('aria-label','Следующее фото');counter.setAttribute('role','status');
@@ -28,13 +28,26 @@ window.createPhotoGallery = ({dialog,surface,render}) => {
   });
   surface.addEventListener('dragstart',event=>event.preventDefault());
   dialog.addEventListener('close',()=>{
+    // HTMLDialogElement queues close events. A newly opened viewer owns the current state.
+    if(dialog.open)return;
     clearPreloads();gesture=null;items=[];
+    for(const image of surface.querySelectorAll('img'))image.removeAttribute('src');
+    surface.replaceChildren();
     if(origin?.isConnected)origin.focus({preventScroll:true});window.scrollTo(0,scroll);
-    if(token&&history.state?.photoViewer===token)history.back();token=null;
+    if(token&&history.state?.photoViewer===token){returning=true;history.back();}token=null;
   });
-  window.addEventListener('popstate',()=>{if(dialog.open&&history.state?.photoViewer!==token)dialog.close();});
-  return {open(item,list){
-    if(!dialog.open){origin=document.activeElement;scroll=scrollY;token='photo-'+Date.now()+'-'+Math.random();history.pushState({...history.state,photoViewer:token},'');}
+  window.addEventListener('popstate',()=>{
+    if(returning){returning=false;const pending=queuedOpen;queuedOpen=null;if(pending)open(...pending);return;}
+    if(dialog.open&&history.state?.photoViewer!==token)dialog.close();
+  });
+  function open(item,list){
+    // Wait for our previous Back traversal before creating another history entry.
+    if(returning){queuedOpen=[item,list.slice()];return;}
+    if(!dialog.open){
+      origin=document.activeElement;scroll=scrollY;
+      if(!token||history.state?.photoViewer!==token){token='photo-'+Date.now()+'-'+Math.random();history.pushState({...history.state,photoViewer:token},'');}
+    }
     items=list.slice();index=items.findIndex(p=>p.id===item.id);if(index<0){items=[item];index=0;}show();if(!dialog.open)dialog.showModal();
-  }};
+  }
+  return {open};
 };

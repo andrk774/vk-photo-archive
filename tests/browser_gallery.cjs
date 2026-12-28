@@ -27,6 +27,22 @@ const server=http.createServer((req,res)=>{
  await button.click();await page.getByText('2 / 3',{exact:true}).waitFor();await page.goBack();await page.waitForFunction(()=>!document.querySelector('#photoDialog').open);
  await button.click();const box=await page.locator('#detailImage').boundingBox();await page.mouse.move(box.x+box.width*.8,box.y+30);await page.mouse.down();await page.mouse.move(box.x+20,box.y+30);await page.mouse.up();await page.getByText('3 / 3',{exact:true}).waitFor();
  await page.keyboard.press('Escape');assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ await page.waitForFunction(()=>history.state?.photoViewer===undefined);
+ await page.evaluate(()=>{document.querySelector('.image-open').click();document.querySelector('#photoDialog').close();document.querySelector('.image-open').click();});
+ await page.waitForTimeout(150);
+ assert.equal(await page.locator('#photoDialog').evaluate(d=>d.open),true,'immediate reopen survives queued close');
+ await page.keyboard.press('ArrowRight');await page.getByText('2 / 3',{exact:true}).waitFor({timeout:3000});
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>history.state?.photoViewer===undefined);
+ const historySize=await page.evaluate(()=>history.length);
+ await page.evaluate(()=>{document.querySelector('.image-open').click();const dialog=document.querySelector('#photoDialog');dialog.close();dialog.dispatchEvent(new Event('close'));document.querySelector('.image-open').click();});
+ await page.getByText('1 / 3',{exact:true}).waitFor();await page.waitForTimeout(100);
+ assert.equal(await page.locator('#photoDialog').evaluate(d=>d.open),true,'reopen waits for previous history traversal');
+ assert.equal(await page.evaluate(()=>history.length),historySize,'reopen does not accumulate stale history entries');
+ const cancelBox=await page.locator('#detailImage').boundingBox();await page.mouse.move(cancelBox.x+cancelBox.width*.8,cancelBox.y+30);await page.mouse.down();
+ await page.locator('#detailImage').dispatchEvent('pointercancel');await page.mouse.move(cancelBox.x+20,cancelBox.y+30);await page.mouse.up();
+ assert.equal(await page.locator('.gallery-navigation [role=status]').innerText(),'1 / 3','cancelled swipe is not navigation');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>history.state?.photoViewer===undefined);
+ assert.equal(await page.locator('#detailImage img').count(),0);assert.ok(await page.evaluate(()=>window.prefetches.every(i=>!i.hasAttribute('src'))));assert.deepEqual(errors,[]);
  console.log('PASS filtered gallery, keyboard/edge buttons, swipe, bounded preloading, Escape/Back, focus and scroll restoration');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
