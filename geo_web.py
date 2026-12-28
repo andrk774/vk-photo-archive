@@ -91,6 +91,7 @@ def make_server(port=8787,cities=None,client=None,settings_path=None,client_fact
                 return
             files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
             files.update({'/video.js':('video.js','text/javascript; charset=utf-8'),'/video.css':('video.css','text/css; charset=utf-8')})
+            files['/gallery.js']=('gallery.js','text/javascript; charset=utf-8')
             files.update({'/vendor/leaflet.js':('vendor/leaflet.js','text/javascript'),'/vendor/leaflet.css':('vendor/leaflet.css','text/css'),'/export.js':('export.js','text/javascript')})
             if path not in files:return self.send(404,{'error':'Не найдено'})
             file,kind=files[path];return self.send(200,(ROOT/'geo_ui'/file).read_bytes(),kind)
