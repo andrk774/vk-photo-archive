@@ -102,7 +102,7 @@ function imageBox(p,className='picture'){
  const box=document.createElement('div');box.className=className+(p.kind==='post'&&!p.image?' text-post':'');box.textContent=p.kind==='post'?'Текстовая запись':'Превью недоступно';
  if(p.image){const image=document.createElement('img');image.src=p.image;image.alt='Фотография VK '+p.id;image.loading='lazy';image.referrerPolicy='no-referrer';image.onerror=()=>{box.replaceChildren();box.textContent='Превью недоступно — откройте оригинал VK';};box.replaceChildren(image);}return box;
 }
-function showDetail(p){
+function drawDetail(p){
  $('detailTitle').textContent=itemLabel(p)+' '+p.id;$('detailImage').replaceChildren(imageBox(p,'large-picture'));$('detailCaption').textContent=p.text||'Без текста';
  $('detailGeo').textContent=validGeo(p)?'Геометка '+(p.kind==='post'?'записи':'фотографии')+' VK: '+coords(p.geo)+distanceText(p):'VK не вернул корректных координат. Место по вложениям не определяется.';
  $('detailLinks').replaceChildren(makeLink('Оригинал VK ↗',p.url));
@@ -110,8 +110,9 @@ function showDetail(p){
   $('detailLinks').append(makeLink('OpenStreetMap ↗',osm(p.geo)),makeLink('Google Maps ↗','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.geo.lat+','+p.geo.long)));
   const copy=document.createElement('button');copy.textContent='Скопировать координаты';copy.onclick=async()=>{try{await navigator.clipboard.writeText(coords(p.geo));copy.textContent='Скопировано';}catch{copy.textContent='Скопируйте координаты из строки выше';}};$('detailLinks').append(copy);
  }
- if(!$('photoDialog').open)$('photoDialog').showModal();
 }
+const gallery=createPhotoGallery({dialog:$('photoDialog'),surface:$('detailImage'),render:drawDetail});
+function showDetail(p){gallery.open(p,visible());}
 $('closeDetail').onclick=()=>$('photoDialog').close();
 function mapPhoto(p){
  if(validGeo(p)&&!mappable(p)){showDetail(p);return;}

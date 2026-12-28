@@ -210,3 +210,9 @@ python -m unittest discover -s tests -v
 - https://github.com/VKCOM/vk-api-schema/blob/master/photos/methods.json
 - https://github.com/VKCOM/vk-api-schema/blob/master/newsfeed/methods.json
 - https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json
+
+## Просмотр подборки
+
+Галерея листает только уже загруженные результаты с действующим фильтром. Доступны стрелки клавиатуры, кнопки со счётчиком, горизонтальный свайп и закрытие свайпом вниз по изображению. Escape и браузерная кнопка «Назад» закрывают просмотр и возвращают фокус и прокрутку к исходной карточке. Предзагружаются не более двух соседних превью; новые запросы поиска не выполняются. Работа с реальными аккаунтами и изображениями не входит в автоматический тест.
+
+Проверка: node tests/browser_gallery.cjs (Chrome и Playwright; PLAYWRIGHT_PACKAGE указывает на playwright/package.json). Тест работает на отдельном локальном сервере с собственными изображениями.
